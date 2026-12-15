@@ -638,6 +638,23 @@ if(typeof module!=="undefined")module.exports={parseCSV:parseCSV,parseSheetText:
     list.forEach(function(a,k){a.shown=k===0||!!shown[a.cat];});   // первая награда видна всегда, остальные — когда наступила дата «Когда» или в «Показывать» стоит «да»
     return list;
   }
+  // Итоги голосования (подсчёт на 15.12.2026). Берутся, если в листе «Награды» победитель не вписан.
+  var FINAL_WINNERS={
+    "Душа команды":{w:["Бабич А. (он)"],v:"4"},
+    "Звезда танцпола":{w:["Бабич А. (она)"],v:"4"},
+    "Бомбардир сезона":{w:["Южаков А."],v:"4"},
+    "Лучший связующий":{w:["Бабич А. (он)"],v:"3"},
+    "Король аута":{w:["Ткачук К."],v:"5"},
+    "Лучшая защита":{w:["Бабич А. (он)"],v:"5"},
+    "Король подачи":{w:["Гудков А.","Яскуловский В."],v:"2"}
+  };
+  function applyFinal(list){
+    list.forEach(function(a){
+      var f=FINAL_WINNERS[a.cat];
+      if(f&&!a.winners.length){a.winners=f.w.slice();a.votes=f.v;}
+    });
+    return list;
+  }
   function awIcon(c){c=c.toLowerCase();
     return /бомбард/.test(c)?"💥":/связующ/.test(c)?"🎯":/защит/.test(c)?"🛡":/подач/.test(c)?"🚀":/полезн/.test(c)?"⭐":/душ/.test(c)?"❤️":/аут/.test(c)?"🌌":/отговор/.test(c)?"🎭":/позже|опазд/.test(c)?"🐢":/сетк/.test(c)?"🕸":/танцпол|танц/.test(c)?"💃":/падени/.test(c)?"🤸":"🏅";}
   function normName(n){return String(n).toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();}
@@ -656,7 +673,7 @@ if(typeof module!=="undefined")module.exports={parseCSV:parseCSV,parseSheetText:
       if(!open&&!a.shown)return '<div class="aw hid" aria-label="Скрытая награда"><div class="ic">❓</div><b>Секретная награда</b><span>Откроем позже</span></div>';
       var line;
       if(open&&a.winners.length)line='<span class="who">'+a.winners.map(esc).join(", ")+'</span>'+(a.votes?'<span>'+esc(a.votes)+' '+plural(+a.votes||0,["голос","голоса","голосов"])+'</span>':"");
-      else line='<span>'+(open?"Победитель не выбран":"Победитель скрыт до финала")+'</span>';
+      else line='<span>'+(open?"Объявим позже":"Победитель скрыт до финала")+'</span>';
       return '<div class="aw'+(a.joke?' joke':'')+'"><div class="ic">'+(open&&a.winners.length?awIcon(a.cat):"🔒")+'</div><b>'+esc(a.cat)+'</b>'+line+'</div>';
     }).join("");
   }
@@ -667,8 +684,8 @@ if(typeof module!=="undefined")module.exports={parseCSV:parseCSV,parseSheetText:
   function inKomola(name){var k=pKey(name);return KOMOLA.some(function(x){return pKey(x)===k;});}
   function awardsOf(name){
     if(!awardsOpen())return [];
-    var n=normName(name);
-    return awards.filter(function(a){return a.winners.some(function(w){return normName(w)===n;});});
+    var n=pKey(name);
+    return awards.filter(function(a){return a.winners.some(function(w){return pKey(w)===n;});});
   }
 
   function renderAll(){
@@ -813,7 +830,7 @@ if(typeof module!=="undefined")module.exports={parseCSV:parseCSV,parseSheetText:
     try{
       var r=await fetch(CFG.awardsCsv+(CFG.awardsCsv.indexOf("?")<0?"?":"&")+"t="+Date.now(),{cache:"no-store"});
       if(!r.ok)return;
-      awards=parseAwards(parseCSV(await r.text()));
+      awards=applyFinal(parseAwards(parseCSV(await r.text())));
       renderAwards();renderCard();
     }catch(_){}
   }
